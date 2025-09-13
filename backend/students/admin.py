@@ -4,7 +4,7 @@ from django.db.models import Avg, Count
 from .models import Course, Evaluation, Grade 
 from .models import GradeHistory
 from django.utils import timezone
-from core.models import AcademicPeriod
+from core.models import AcademicPeriod # Assuming AcademicPeriod is defined in core.models
 
 @admin.register(SchoolSection)
 class SchoolSectionAdmin(admin.ModelAdmin):
@@ -190,36 +190,6 @@ class GradeHistoryAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False  # L'historique est immuable
 
-
-# ==================== COURS ADMIN ====================
-@admin.register(Course)
-class CourseAdmin(admin.ModelAdmin):
-    list_display = ('code', 'name', 'section', 'nbre_heures_semaine', 'maxima_periode', 'is_active')
-    list_filter = ('section', 'is_active')
-    search_fields = ('code', 'name')
-    list_editable = ('is_active', 'nbre_heures_semaine')
-    readonly_fields = ('created_at', 'updated_at')
-    
-    fieldsets = (
-        ('Information du Cours', {
-            'fields': ('code', 'name', 'section', 'description')
-        }),
-        ('Configuration Congolaise', {
-            'fields': ('nbre_heures_semaine', 'maxima_periode', 'coefficient', 'nbre_evaluations_requises')
-        }),
-        ('Statut', {
-            'fields': ('is_active',)
-        }),
-        ('Audit', {
-            'fields': ('created_by', 'created_at', 'updated_at'),
-            'classes': ('collapse',)
-        }),
-    )
-
-    def save_model(self, request, obj, form, change):
-        if not obj.pk:
-            obj.created_by = request.user
-        super().save_model(request, obj, form, change)
 
 # ==================== PERIODE ACADEMIQUE ADMIN ====================
 @admin.register(AcademicPeriod)

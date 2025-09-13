@@ -43,7 +43,7 @@ INSTALLED_APPS = [
     'students',
     'core',
     'courses',
-    'enrollments',
+    'enrollement',
 ]
 
 MIDDLEWARE = [
