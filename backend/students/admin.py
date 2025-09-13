@@ -1,7 +1,10 @@
 from django.contrib import admin
 from .models import SchoolSection, SubSection, Option, Student, Parent, Guardian, ParentStudentRelation
 from django.db.models import Avg, Count
-from .models import Course, Evaluation, Grade, GradeHistory
+from .models import Course, Evaluation, Grade 
+from .models import GradeHistory
+from django.utils import timezone
+from core.models import AcademicPeriod
 
 @admin.register(SchoolSection)
 class SchoolSectionAdmin(admin.ModelAdmin):
@@ -186,3 +189,98 @@ class GradeHistoryAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False  # L'historique est immuable
+
+
+# ==================== COURS ADMIN ====================
+@admin.register(Course)
+class CourseAdmin(admin.ModelAdmin):
+    list_display = ('code', 'name', 'section', 'nbre_heures_semaine', 'maxima_periode', 'is_active')
+    list_filter = ('section', 'is_active')
+    search_fields = ('code', 'name')
+    list_editable = ('is_active', 'nbre_heures_semaine')
+    readonly_fields = ('created_at', 'updated_at')
+    
+    fieldsets = (
+        ('Information du Cours', {
+            'fields': ('code', 'name', 'section', 'description')
+        }),
+        ('Configuration Congolaise', {
+            'fields': ('nbre_heures_semaine', 'maxima_periode', 'coefficient', 'nbre_evaluations_requises')
+        }),
+        ('Statut', {
+            'fields': ('is_active',)
+        }),
+        ('Audit', {
+            'fields': ('created_by', 'created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not obj.pk:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+# ==================== PERIODE ACADEMIQUE ADMIN ====================
+@admin.register(AcademicPeriod)
+class AcademicPeriodAdmin(admin.ModelAdmin):
+    list_display = ('name', 'year', 'period_type', 'start_date', 'end_date', 'is_active')
+    list_filter = ('period_type', 'year', 'is_active')
+    list_editable = ('is_active',)
+    ordering = ('-year', 'order')
+
+# ==================== EVALUATION ADMIN ====================
+@admin.register(Evaluation)
+class EvaluationAdmin(admin.ModelAdmin):
+    list_display = ('title', 'course', 'evaluation_type', 'max_score', 'poids', 'is_published')
+    list_filter = ('evaluation_type', 'course__section', 'is_published')
+    search_fields = ('title', 'course__name')
+    list_editable = ('is_published', 'poids')
+    readonly_fields = ('created_at', 'updated_at')
+    
+    fieldsets = (
+        ('Information Évaluation', {
+            'fields': ('course', 'academic_period', 'title', 'evaluation_type')
+        }),
+        ('Notation', {
+            'fields': ('max_score', 'poids')
+        }),
+        ('Dates', {
+            'fields': ('deadline',)
+        }),
+        ('Publication', {
+            'fields': ('is_published', 'instructions')
+        }),
+        ('Audit', {
+            'fields': ('created_by', 'created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not obj.pk:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+# ==================== GRADE ADMIN ====================
+@admin.register(Grade)
+class GradeAdmin(admin.ModelAdmin):
+    list_display = ('student', 'evaluation', 'score', 'entered_by', 'entered_at')
+    list_filter = ('evaluation__course', 'entered_at')
+    search_fields = ('student__last_name', 'evaluation__title')
+    readonly_fields = ('entered_at', 'last_modified', 'entered_by')
+    
+    fieldsets = (
+        ('Information Note', {
+            'fields': ('student', 'evaluation', 'score', 'comments')
+        }),
+        ('Audit', {
+            'fields': ('entered_by', 'entered_at', 'last_modified'),
+            'classes': ('collapse',)
+        }),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.entered_by = request.user
+        super().save_model(request, obj, form, change)

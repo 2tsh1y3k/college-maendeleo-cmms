@@ -3,6 +3,17 @@ from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 from django.conf import settings
+from django.utils import timezone
+
+
+
+class MatriculeSequence(models.Model):
+    """Gère le dernier numéro de matricule utilisé pour un préfixe donné."""
+    prefix = models.CharField(max_length=20, unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.prefix}-{self.last_number}"
 
 class SchoolSection(models.Model):
     """Représente les 3 sections de l'école : Maternelle, Primaire, Secondaire"""
@@ -226,6 +237,7 @@ class ParentStudentRelation(models.Model):
         return f"{self.parent} - {self.student} ({self.get_relation_type_display()})"
     
 
+# course model with specifics for the Congolese education system
 
 class Course(models.Model):
     """Matière enseignée avec spécificités du système congolais"""
@@ -349,3 +361,251 @@ class Course(models.Model):
             average_max_score=Avg('max_score'),
             average_poids=Avg('poids')
         )
+
+# Modele grade pour la gestion et le calcul automatique de notes ou point des évaluations
+class Evaluation(models.Model):
+    """Évaluation avec système de notation congolais"""
+    
+    # Types d'évaluation simplifiés
+    EVALUATION_TYPES = [
+        ('DEVOIR', 'Devoir'),
+        ('INTERROGATION', 'Interrogation'), 
+        ('EXAMEN', 'Examen'),
+        ('PROJET', 'Projet'),
+    ]
+    
+    # Relations
+    course = models.ForeignKey(
+        'Course', 
+        on_delete=models.CASCADE,
+        verbose_name="Cours",
+        related_name='evaluations'
+    )
+    academic_period = models.ForeignKey(
+        'AcademicPeriod',
+        on_delete=models.CASCADE, 
+        verbose_name="Période académique",
+        related_name='evaluations'
+    )
+    
+    # Informations de base
+    title = models.CharField("Titre", max_length=100, db_index=True)
+    evaluation_type = models.CharField(
+        "Type d'évaluation", 
+        max_length=20, 
+        choices=EVALUATION_TYPES,
+        db_index=True
+    )
+    max_score = models.DecimalField(
+        "Note maximale", 
+        max_digits=5, 
+        decimal_places=2,
+        validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    poids = models.DecimalField(
+        "Poids", 
+        max_digits=4, 
+        decimal_places=1,
+        default=1.0,
+        help_text="Importance dans le calcul de la moyenne"
+    )
+    
+    # Métadonnées
+    instructions = models.TextField("Instructions", blank=True)
+    deadline = models.DateTimeField("Date de rendu", null=True, blank=True)
+    is_published = models.BooleanField(
+        "Publié", 
+        default=False,
+        help_text="Les notes ne peuvent être saisies que si publié"
+    )
+    
+    # Audit
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='created_evaluations'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Évaluation"
+        verbose_name_plural = "Évaluations"
+        ordering = ['academic_period', 'course', 'title']
+        indexes = [
+            models.Index(fields=['course', 'academic_period']),
+            models.Index(fields=['academic_period', 'evaluation_type']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['course', 'academic_period', 'title'],
+                name='unique_evaluation_title_per_course_period'
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.course.code} - {self.title}"
+
+    def clean(self):
+        """Validation métier"""
+        super().clean()
+        
+        # Vérifier que la date de rendu est après la création
+        if self.deadline and self.deadline < timezone.now():
+            raise ValidationError({
+                'deadline': 'La date de rendu ne peut pas être dans le passé'
+            })
+            
+        # Vérifier le poids minimum
+        if self.poids <= 0:
+            raise ValidationError({
+                'poids': 'Le poids doit être supérieur à 0'
+            })
+
+    def save(self, *args, **kwargs):
+        """Sauvegarde avec validation"""
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def is_past_due(self):
+        """Vérifie si l'évaluation est en retard"""
+        from django.utils import timezone
+        return self.deadline and timezone.now() > self.deadline
+
+    @property
+    def grades_submitted(self):
+        """Nombre de notes déjà saisies"""
+        return self.grades.count()
+    
+class Grade(models.Model):
+    """Note d'un étudiant à une évaluation"""
+    
+    # Relations
+    student = models.ForeignKey(
+        'Student',
+        on_delete=models.CASCADE,
+        verbose_name="Étudiant",
+        related_name='grades'
+    )
+    evaluation = models.ForeignKey(
+        'Evaluation',
+        on_delete=models.CASCADE,
+        verbose_name="Évaluation", 
+        related_name='grades'
+    )
+    
+    # Note
+    score = models.DecimalField(
+        "Note obtenue",
+        max_digits=5,
+        decimal_places=2,
+        validators=[MinValueValidator(0), MaxValueValidator(100)]
+    )
+    comments = models.TextField("Commentaires", blank=True)
+    
+    # Audit et versioning
+    entered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='entered_grades'
+    )
+    entered_at = models.DateTimeField(auto_now_add=True)
+    last_modified = models.DateTimeField(auto_now=True)
+    last_modified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='modified_grades',
+        null=True,
+        blank=True
+    )
+    version = models.PositiveIntegerField("Version", default=1)
+    
+    class Meta:
+        verbose_name = "Note"
+        verbose_name_plural = "Notes"
+        ordering = ['evaluation', 'student']
+        indexes = [
+            models.Index(fields=['student', 'evaluation']),
+            models.Index(fields=['evaluation', 'score']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'evaluation'],
+                name='unique_grade_per_student_evaluation'
+            ),
+            models.CheckConstraint(
+                check=models.Q(score__gte=0),
+                name='grade_score_positive'
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.student} - {self.evaluation}: {self.score}"
+
+    def clean(self):
+        """Validation de la note"""
+        super().clean()
+        
+        # Vérifier que la note ne dépasse pas le maximum
+        if self.score > self.evaluation.max_score:
+            raise ValidationError({
+                'score': f"La note ({self.score}) dépasse le maximum autorisé ({self.evaluation.max_score})"
+            })
+        
+        # Vérifier que l'évaluation est publiée
+        if not self.evaluation.is_published:
+            raise ValidationError("Impossible d'ajouter une note à une évaluation non publiée")
+
+    def save(self, *args, **kwargs):
+        """Sauvegarde avec versioning"""
+        self.full_clean()
+        if self.pk:  # Incrémenter la version seulement si mise à jour
+            self.version += 1
+        super().save(*args, **kwargs)
+
+class GradeHistory(models.Model):
+    """Historique des modifications de notes pour audit"""
+    
+    grade = models.ForeignKey(
+        Grade,
+        on_delete=models.CASCADE,
+        related_name='history'
+    )
+    old_score = models.DecimalField(
+        "Ancienne note",
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+    new_score = models.DecimalField(
+        "Nouvelle note", 
+        max_digits=5,
+        decimal_places=2
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        verbose_name="Modifié par"
+    )
+    changed_at = models.DateTimeField(auto_now_add=True)
+    reason = models.TextField("Raison du changement", blank=True)
+    ip_address = models.GenericIPAddressField("Adresse IP", null=True, blank=True)
+    
+    class Meta:
+        verbose_name = "Historique de note"
+        verbose_name_plural = "Historiques de notes"
+        ordering = ['-changed_at']
+        indexes = [
+            models.Index(fields=['grade', 'changed_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.grade} modifié le {self.changed_at}"
+
+    def save(self, *args, **kwargs):
+        """Validation de l'historique"""
+        if self.old_score == self.new_score:
+            raise ValidationError("L'ancienne et la nouvelle note sont identiques")
+        super().save(*args, **kwargs)  # Appel de la méthode save() de la classe parente
