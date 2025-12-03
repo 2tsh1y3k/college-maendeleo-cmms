@@ -1,0 +1,65 @@
+ChatGPT a dit :
+
+✅ The cahier de bord has been updated with the Enrollment app details, including models, relationships, business rules, and admin design.
+
+Enrollment Models & Relationships
+
+Enrollment: Links a Student to a Level/Classe, Section, SubSection, and Option for a given AcademicYear.
+
+Ensures one active enrollment per student per academic year with the is_current flag.
+
+Tracks enrollment_date automatically.
+
+Unique constraint (student, academic_year) prevents duplicate enrollments.
+
+Relationships Table
+
+Field	Relation Type	Notes
+student	ForeignKey → Student	Core student relation
+academic_year	ForeignKey → AcademicYear	Tracks the year of enrollment
+section	ForeignKey → SchoolSection	Determines Maternelle, Primaire, Secondaire
+sub_section	ForeignKey → SubSection	Optional; relevant for secondary school
+option	ForeignKey → Option	Optional; relevant if sub_section has options
+level	ForeignKey → Level	Required; level/class the student is enrolled in
+Business Rules / Validation
+
+Only one is_current enrollment per student at a time.
+
+Enrollment must match the hierarchy: section → sub_section → option → level.
+
+is_active_enrollment() helper method: indicates if enrollment is active and academic year is active.
+
+def is_active_enrollment(self):
+    return self.is_current and self.academic_year.is_active
+
+Admin Design
+
+EnrollmentAdmin displays: student, level, section, sub-section, option, academic year, current status, enrollment date.
+
+Filters: section, level, sub-section, option, academic year, is_current.
+
+Search: student name, level, section, sub-section, option, academic year.
+
+Autocomplete: all foreign keys for easy selection.
+
+Ordering: by academic year descending and student name.
+
+Readonly: enrollment_date for audit purposes.
+
+Design Decisions / Why
+
+Supports tracking student progression across years.
+
+Enables historical reporting for academic, finance, and discipline modules.
+
+Supports parent-school communication by clearly identifying current enrollment.
+
+Aligns with CMMS principles: traceability, auditability, modular design.
+
+Future Considerations
+
+Could include transfer history, re-enrollment reasons, or promotion rules.
+
+Integration with Finance module: automatically link tuition fees to current enrollment.
+
+Dashboard widgets: number of students per section, sub-section, level, or current enrollment stats.

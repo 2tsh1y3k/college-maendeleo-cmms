@@ -1,0 +1,57 @@
+ChatGPT a dit :
+
+✅ The cahier de bord has been updated with the full Courses app details, including:
+
+Courses Models & Relationships
+
+SchoolSection: Represents the three school sections (Maternelle, Primaire, Secondaire), linked to the global AcademicYear.
+
+SubSection: Subdivisions for secondary (Éducation de Base, Humanités) with has_options flag.
+
+Option: Options within Humanités (e.g., Scientifique, Commerciale).
+
+Level: Academic levels (1ère année, 2ème année, etc.), ordered for clarity.
+
+Course:
+
+Linked to SchoolSection and Level.
+
+Many-to-many with AcademicPeriod (validated to ensure period section matches course section).
+
+Validates business rules: maxima per period > 0, required evaluations ≤ 4× weekly hours.
+
+Helper method active_periods() for retrieving currently active periods.
+
+Audit fields (created_by, created_at, updated_at) included.
+
+Circular FK check with AcademicYear/AcademicPeriod.
+
+Admin Design
+
+SchoolSectionAdmin: Filters by academic_year, search by name/code.
+
+SubSectionAdmin: Filters by parent section and type, search by name.
+
+OptionAdmin: Filters by parent section, search by name/code.
+
+LevelAdmin: Ordered by order field.
+
+CourseAdmin:
+
+Displays section, level, code, coefficient, weekly hours, maxima, and active status.
+
+Filterable by section, level, is_active, and academic periods.
+
+Horizontal filter for periods for easy selection.
+
+Readonly fields for audit (created_at, updated_at).
+
+Design Decisions / Why
+
+Courses are level-specific to ensure proper student-class alignment.
+
+Academic periods validation prevents mismatched section-period assignments.
+
+Circular FK check avoids structural loops in the database.
+
+Admin enhancements improve usability for school managers and staff.

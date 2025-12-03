@@ -1,0 +1,103 @@
+# Cahier de Bord - College Maendeleo Management System (CMMS)
+
+---
+
+## 1. Project Context
+
+*Remains unchanged*
+
+---
+
+## 2. Assumptions
+
+*Remains unchanged*
+
+---
+
+## 3. Database Schema
+
+| Model           | Description                                     | Relations                                                   | Notes / Why                                                                                                                                     |
+| --------------- | ----------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| AcademicYear    | Global academic year (shared by all sections)   | None                                                        | Only one active year at a time; ensures consistency across sections; includes start/end dates; audited with created\_by/created\_at/updated\_at |
+| AcademicPeriod  | Section-specific periods (trimesters/semesters) | FK to AcademicYear, FK to SchoolSection                     | Allows different periods per section; validates max 3 trimesters or 2 semesters; is\_active ensures only one active period per section/year     |
+| Period          | Optional subdivision of AcademicPeriod          | FK to AcademicPeriod                                        | Validates dates within parent AcademicPeriod; supports halves or mini-periods for detailed tracking                                             |
+| Student         | Personal & academic info                        | One-to-many: Parent, Health, SchoolHistory, StudentDocument | Core model; stores essential student info; allows expansion                                                                                     |
+| Parent          | Parent info (father/mother)                     | Related to Student                                          | Optional fields; supports separated parents                                                                                                     |
+| Guardian        | Responsible for fees                            | Related to Student                                          | Can be parent or other guardian; stores contact, profession                                                                                     |
+| SchoolHistory   | Academic history per student                    | Related to Student                                          | Multiple years and schools; stores percentage, conduct, bulletin                                                                                |
+| StudentDocument | School documents                                | Related to Student                                          | PDFs linked to year/class; avoids clutter in Student table                                                                                      |
+| Health          | Physical and medical info                       | Related to Student                                          | Stores vision, hearing, mobility, allergies; separate table for clarity                                                                         |
+| AdmissionTest   | Admission evaluation                            | Related to Student                                          | Determines class/option; stores evaluation results                                                                                              |
+| Assignment      | Homework/classwork                              | Embedded in Evaluations                                     | Supports continuous assessment; submissions and teacher feedback                                                                                |
+
+---
+
+## 4. Admin Configuration
+
+### AcademicYearAdmin
+
+* `list_display`: name, is\_active, created\_by, updated\_at
+* `list_editable`: is\_active
+* `list_filter`: is\_active
+* `search_fields`: name
+
+### AcademicPeriodAdmin
+
+* `list_display`: name, section, academic\_year, period\_type, order, start\_date, end\_date, is\_active
+* `list_filter`: academic\_year, section, period\_type, is\_active
+* `search_fields`: name
+* `ordering`: academic\_year, order
+
+### PeriodAdmin
+
+* `list_display`: name, academic\_period, start\_date, end\_date, active
+* `list_filter`: academic\_period, academic\_period\_\_section
+* `search_fields`: name
+
+---
+
+## 5. Progression / Development Log
+
+*Remains unchanged with previous entries*
+
+---
+
+## 6. User Roles and Permissions
+
+*Remains unchanged*
+
+---
+
+## 7. Fees, Taxes, and Payments
+
+*Remains unchanged*
+
+---
+
+## 8. Dashboards
+
+*Remains unchanged*
+
+---
+
+## 9. System Architecture & Tools
+
+*Remains unchanged*
+
+---
+
+## 10. UI/UX – Multi-Platform Modern Experience
+
+*Remains unchanged*
+
+---
+
+## 11. Desired Results / Future Considerations
+
+*Remains unchanged*
+
+---
+
+## 12. References
+
+*Remains unchanged*

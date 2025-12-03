@@ -1,0 +1,87 @@
+CMMS Product description and Data base schema
+Project Context
+The CMMS is the digital backbone of the school, designed to eliminate administrative friction and create a cohesive educational ecosystem. It's a centralized platform for managing all school operations, from student data to finances, health, discipline, and communications. The ultimate goal is to enhance the educational experience by empowering staff with data-driven insights and fostering transparent communication with parents.
+Scope
+The system provides a single, secure source of truth for every student's lifecycle, from admission to alumni. 
+Its comprehensive features include:
+•	Student Data Management: Full management of personal, parental, and health data.
+•	Academic Tracking: Grades, historical data, admission test results, and transcripts.
+•	Document Management: Secure, cloud-based storage of critical PDFs like report cards (bulletins) and medical forms (dossiers).
+•	Financial Hub: A robust, bank-like system for managing all monetary transactions with full audit trails. It supports flexible fee structures, multiple payment methods (cash, mobile money, bank transfer), and automated invoicing.
+•	Communication: An integrated platform for seamless interaction with parents and staff via SMS and email notifications.
+•	Role-Based Access: A multi-user system with customized dashboards and permissions for various roles, ensuring data security and efficient management.
+
+Target Users
+•	School administration (Director of Discipline, School Manager, etc.)
+•	Teachers and finance personnel
+•	Parents and guardians
+•	Students (via parent access)
+
+High-level Goals & Constraints
+•	Full auditability and traceability of all actions.
+•	Flexibility: Supports multiple school sections and sub sections (Maternelle, Primaire, 
+-	Secondaire[Subsection: Education de Base]) and flexible semester/trimester structures.
+•	Financial Rigor: A bank-like system for transparent fee management.
+•	Extensibility: A modular architecture that can accommodate future modules without major restructuring.
+•	Security & Usability: A secure, French-language interface with English code.
+
+Assumptions
+The system assumes the management of three school sections (Maternelle, Primaire, Technical), with academic reporting supporting both semesters and trimesters. It is built on a modular architecture that logs user actions for accountability and is designed for multiple platforms (web, Android, desktop). A key assumption is that each student has a responsible parent/guardian for fees, and documents are stored in PDF format.
+
+ 
+Database Schema
+Here is a consolidated overview of the database models and their relationships, incorporating the new academic, courses, and enrollment models.
+Model	Description	Relations	Notes / Why
+AcademicYear	The global academic year	None	Global academic year shared by all sections,
+Only one active year at a time; ensures consistency across sections; includes start/end dates; audited with created\_by/created\_at/updated\_at.
+AcademicPeriod	Section-specific periods (trimesters/semesters)	FK to AcademicYear, FK to SchoolSection	Allows different period structures per section (e.g., trimesters for Primaire and Maternelle, semesters for Secondaire and Education de Base).
+Period	Optional subdivision of AcademicPeriod	FK to AcademicPeriod	Supports more granular tracking within a semester/trimester.
+Student	Personal & academic info	One-to-many: Parent, Health, SchoolHistory, StudentDocument	The core model for student data.
+Parent	Parent info (father/mother)	Related to Student	Optional fields to support various family structures.
+Guardian	The person responsible for fees	Related to Student	Separates the fee-paying role from the parent role.
+SchoolHistory	Academic history per student	Related to Student	Stores historical data for multiple years and schools.
+StudentDocument	School documents	Related to Student	Keeps student documents organized by year/class.
+Health	Physical and medical info	Related to Student	A separate table for medical details, allowing for future expansion.
+AdmissionTest	Admission evaluation results	Related to Student	Supports the student admission workflow.
+SchoolSection	Represents the three school sections	Linked to AcademicYear	Core model for organizing the school's structure.
+SubSection	Subdivisions for the secondary section	FK to SchoolSection	Provides a way to organize secondary levels (e.g. Humanités, Education de Base).
+Option	Specific options within a SubSection	FK to SubSection	Defines specializations like Scientifique or Commerciale, Secretariat, etc…..
+Class	Academic levels (e.g., 1ère année, 2ème année)	FK to SchoolSection	Orders levels correctly for each section.
+Course	Academic course offered at a level	FK to SchoolSection, Class, Many-to-many with AcademicPeriod	Links courses to specific levels and academic periods, with business rule validation. To be refined
+Enrollment	Links a student to a specific level/class for a given year	FK to Student, AcademicYear, SchoolSection, SubSection, Option, class	Tracks student progression and ensures only one active enrollment per student per year.
+Assignment	Homework or classwork	Embedded in Evaluations	Supports continuous assessment.
+
+
+Admin Configuration
+The system's admin interface is designed for usability and efficiency.
+
+AcademicYearAdmin: Provides an editable list to manage the active academic year.
+AcademicPeriodAdmin: Allows filtering by academic year and section.
+CourseAdmin: Includes filters for section, level, and academic periods, with horizontal filters for easy selection.
+EnrollmentAdmin: Features filters by section, level, and academic year, along with autocomplete for foreign keys to streamline data entry.
+
+5. Progression / Development Log
+
+The initial development log focused on establishing the core student data models, including Student, Parent, Guardian, and related historical and document models. Key decisions included using separate models for Health and SchoolHistory for extensibility and creating a separate Guardian model to prevent confusion over fee payments.
+
+Recent updates have expanded the core with:
+
+Academic Year/Period Models: Designed to handle flexible school calendars and academic reporting across different sections.
+
+Courses App: Defines the school's curriculum structure, linking courses to specific levels and periods.
+
+Enrollment App: Creates the critical link between a student and their academic path for a given year, forming the backbone for all subsequent academic, financial, and disciplinary records.
+
+The system's design is future-proof, with models structured to handle upcoming phases such as Canteen, Library, and HR management without requiring major overhauls.
+
+6. System Architecture & Tools
+Backend: Django, PostgreSQL, Django REST Framework, Celery, Redis
+
+Frontend: Vue.js, Tailwind CSS, Alpine.js (with potential for React in future dashboards)
+
+UI/UX: A modern, intuitive, and cross-platform design inspired by Google Apps and Outlook Web. The goal is to create a delightful and efficient user experience.
+
+7. Desired Results / Future Considerations
+The CMMS aims to reliably track all student, financial, and administrative data. Future plans include a dedicated Parent Portal for easy access to notifications and documents, expanding analytics and dashboards, and integrating new modules like E-Learning and HR.
+
+This consolidated document now provides a comprehensive and up-to-date view of the CMMS project, highlighting the core models, design decisions, and architectural choices that will guide its development.

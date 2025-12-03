@@ -12,3 +12,4 @@
 - [x] Branch renamed from master to main ✓
 - [x] Successful push to GitHub repository ✓
 - [x] Git workflow established ✓exit
+- [x] App done: student, finance, enrollment, core, course
